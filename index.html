@@ -247,8 +247,8 @@
                             <i class="fa-solid fa-circle-plus text-emerald-600"></i> บันทึกรายจ่าย
                         </h3>
                         <label class="cursor-pointer text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-camera"></i> สแกนสลิป
-                            <input type="file" id="slipUploadInput" accept="image/*" class="hidden" onchange="handleSlipUpload(event)">
+                            <i class="fa-solid fa-camera"></i> สแกนสลิป (หลายรูปได้)
+                            <input type="file" id="slipUploadInput" accept="image/*" multiple class="hidden" onchange="handleSlipUpload(event)">
                         </label>
                     </div>
 
@@ -1219,53 +1219,53 @@
             const isShared = currentWalletType === 'shared';
             const totalBudget = isShared ? 0 : parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
-            const endDate = document.getElementById('settingEndDate').value;
-
-            if (!isShared && (!totalBudget || totalBudget <= 0)) {
-                return showToast('กรุณากรอกงบประมาณให้ถูกต้อง', true);
-            }
-            if (startDate > endDate) {
-                return showToast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่ม', true);
-            }
-
-            const colName = isShared ? 'shared_wallets' : 'personal_wallets';
-            const docId = isShared ? currentSharedWalletId : currentUser.uid;
-            if (!docId) return;
-
-            try {
-                const payload = isShared ? { startDate, endDate } : { totalBudget, startDate, endDate };
-                await setDoc(doc(db, colName, docId), payload, { merge: true });
-                closeSettingsModal();
-                showToast('บันทึกการตั้งค่างบประมาณแล้ว');
-            } catch (err) {
-                console.error(err);
-                showToast('บันทึกไม่สำเร็จ', true);
-            }
-        });
-
-        // ================= SLIP OCR =================
+        // ================= SLIP OCR (รองรับหลายรูปและรวมยอดอัตโนมัติ) =================
         window.handleSlipUpload = async (event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-            setLoading(true, 'กำลังสแกนยอดเงินจากสลิป...');
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            let totalScanned = 0;
+            let successCount = 0;
+            const foundAmounts = [];
+
             try {
-                const { data: { text } } = await Tesseract.recognize(file, 'tha+eng');
-                const matches = text.match(/(\d{1,3}(?:,\d{3})*\.\d{2})/g);
-                if (matches && matches.length > 0) {
-                    const amounts = matches.map(m => parseFloat(m.replace(/,/g, ''))).filter(n => !isNaN(n) && n > 0);
-                    if (amounts.length > 0) {
-                        const amount = Math.max(...amounts);
-                        document.getElementById('expAmount').value = amount;
-                        showToast(`สแกนพบยอดเงิน ฿${amount}`);
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    setLoading(true, `กำลังสแกนสลิป ${i + 1}/${files.length}...`);
+                    try {
+                        const { data: { text } } = await Tesseract.recognize(file, 'tha+eng');
+                        const matches = text.match(/(\d{1,3}(?:,\d{3})*\.\d{2})/g);
+                        if (matches && matches.length > 0) {
+                            const amounts = matches.map(m => parseFloat(m.replace(/,/g, ''))).filter(n => !isNaN(n) && n > 0);
+                            if (amounts.length > 0) {
+                                const amount = Math.max(...amounts);
+                                totalScanned += amount;
+                                successCount++;
+                                foundAmounts.push(amount);
+                            }
+                        }
+                    } catch (err) {
+                        console.error(`สแกนรูปที่ ${i + 1} ไม่สำเร็จ:`, err);
+                    }
+                }
+
+                if (successCount > 0) {
+                    const finalTotal = Number(totalScanned.toFixed(2));
+                    document.getElementById('expAmount').value = finalTotal;
+
+                    if (files.length > 1) {
+                        const noteInput = document.getElementById('expNote');
+                        const detailText = foundAmounts.map(a => `฿${a}`).join(' + ');
+                        if (!noteInput.value.trim()) {
+                            noteInput.value = `รวมจากสลิป ${successCount} ใบ (${detailText})`;
+                        }
+                        showToast(`สแกนสำเร็จ ${successCount}/${files.length} รูป รวมทั้งหมด ฿${finalTotal}`);
                     } else {
-                        showToast('ไม่พบยอดเงินในรูป กรุณากรอกเอง', true);
+                        showToast(`สแกนพบยอดเงิน ฿${finalTotal}`);
                     }
                 } else {
-                    showToast('ไม่พบยอดเงินในรูป กรุณากรอกเอง', true);
+                    showToast('ไม่พบยอดเงินในรูปที่เลือก กรุณากรอกเอง', true);
                 }
-            } catch (err) {
-                console.error(err);
-                showToast('สแกนสลิปไม่สำเร็จ', true);
             } finally {
                 setLoading(false);
                 event.target.value = '';
