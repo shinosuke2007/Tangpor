@@ -42,8 +42,8 @@
         </div>
     </div>
 
-    <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center hidden">
+    <!-- Loading Overlay (เปิดค้างไว้ตั้งแต่เริ่มเพื่อไม่ให้แวบไปหน้าล็อกอิน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center">
         <div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
         <p id="loadingText" class="mt-3 text-emerald-700 font-medium text-sm">กำลังโหลดข้อมูล...</p>
     </div>
@@ -65,8 +65,8 @@
         </div>
     </div>
 
-    <!-- ================= AUTH SCREEN ================= -->
-    <div id="authScreen" class="min-h-screen w-full flex items-center justify-center p-4 bg-white">
+    <!-- ================= AUTH SCREEN (ซ่อนไว้ตั้งแต่เริ่ม) ================= -->
+    <div id="authScreen" class="hidden min-h-screen w-full flex items-center justify-center p-4 bg-white">
         <div class="bg-white w-full max-w-md rounded-3xl border border-gray-100 shadow-lg p-6 sm:p-8">
             <div class="text-center mb-6">
                 <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner overflow-hidden">
@@ -547,19 +547,31 @@
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
-                await ensureUserDocument(user, user.displayName);
-                const userSnap = await getDoc(doc(db, 'users', user.uid));
-                const uData = userSnap.data() || {};
-                currentSharedWalletId = uData.sharedWalletId || null;
-                document.getElementById('userGreeting').textContent = `สวัสดี, ${uData.displayName || user.displayName || 'คุณ'}`;
+                // แสดงหน้าหลักทันที ไม่ต้องรอ getDoc เสร็จ
+                document.getElementById('userGreeting').textContent = `สวัสดี, ${user.displayName || 'คุณ'}`;
                 document.getElementById('authScreen').classList.add('hidden');
                 document.getElementById('mainApp').classList.remove('hidden');
+                setLoading(false);
                 switchWallet('personal');
+
+                // ดึงข้อมูลโปรไฟล์และกระเป๋าคู่ในพื้นหลัง
+                try {
+                    await ensureUserDocument(user, user.displayName);
+                    const userSnap = await getDoc(doc(db, 'users', user.uid));
+                    const uData = userSnap.data() || {};
+                    currentSharedWalletId = uData.sharedWalletId || null;
+                    if (uData.displayName) {
+                        document.getElementById('userGreeting').textContent = `สวัสดี, ${uData.displayName}`;
+                    }
+                } catch (e) {
+                    console.error('Background profile sync error:', e);
+                }
             } else {
                 currentUser = null;
                 cleanupListeners();
-                document.getElementById('authScreen').classList.remove('hidden');
                 document.getElementById('mainApp').classList.add('hidden');
+                document.getElementById('authScreen').classList.remove('hidden');
+                setLoading(false);
             }
         });
 
