@@ -383,7 +383,7 @@
         // วาง firebaseConfig ของคุณตรงนี้ครับ (สำคัญมาก! ก่อน Deploy)
         // ============================================================
         const firebaseConfig = {
-            apiKey: "AIzaSyAvei2DXRT6TyZx4Z7hYgPu-j400v5XKzc",
+            apiKey: "AIzaSyAvei2DXRT6TyZx4Z7hYgPu-j40Ov5XKzc",
             authDomain: "pocketflow-app-2b144.firebaseapp.com",
             projectId: "pocketflow-app-2b144",
             storageBucket: "pocketflow-app-2b144.firebasestorage.app",
@@ -525,6 +525,7 @@
                 if (err.code === 'auth/popup-closed-by-user') msg = 'คุณปิดหน้าต่างเข้าสู่ระบบ Google ก่อนเสร็จสิ้น';
                 else if (err.code === 'auth/operation-not-allowed') msg = 'กรุณาเปิดใช้งาน Google Sign-in ใน Firebase Console > Authentication > Sign-in method ก่อนครับ';
                 else if (err.code === 'auth/unauthorized-domain') msg = 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase (ต้องเพิ่มโดเมนใน Authorized domains)';
+                else msg = `ไม่สามารถเข้าสู่ระบบด้วย Google ได้ (${err.code || err.message})`;
                 showToast(msg, true);
             } finally {
                 setLoading(false);
