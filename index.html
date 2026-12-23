@@ -1219,6 +1219,28 @@
             const isShared = currentWalletType === 'shared';
             const totalBudget = isShared ? 0 : parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
+            const endDate = document.getElementById('settingEndDate').value;
+
+            // QA Fix: ตรวจสอบว่าวันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่ม
+            if (parseLocalDate(endDate) < parseLocalDate(startDate)) {
+                return showToast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น', true);
+            }
+
+            const colName = isShared ? 'shared_wallets' : 'personal_wallets';
+            const docId = isShared ? currentSharedWalletId : currentUser.uid;
+            if (!docId) return;
+
+            try {
+                const payload = isShared ? { startDate, endDate } : { totalBudget, startDate, endDate };
+                await setDoc(doc(db, colName, docId), payload, { merge: true });
+                closeSettingsModal();
+                showToast('บันทึกการตั้งค่างบประมาณแล้ว');
+            } catch (err) {
+                console.error(err);
+                showToast('บันทึกไม่สำเร็จ', true);
+            }
+        });
+
         // ================= SLIP OCR (รองรับหลายรูปและรวมยอดอัตโนมัติ) =================
         window.handleSlipUpload = async (event) => {
             const files = Array.from(event.target.files || []);
@@ -1274,19 +1296,26 @@
 
         // ================= EXPORT CSV =================
         window.exportCSV = () => {
-            if (expenses.length === 0) return showToast('ไม่มีข้อมูลให้ส่งออก', true);
-            let csv = '\uFEFFวันที่,หมวดหมู่,หมายเหตุ,จำนวนเงิน,ผู้บันทึก\n';
-            expenses.forEach(e => {
-                csv += `${e.date},"${e.category}","${(e.note || '').replace(/"/g, '""')}",${e.amount},"${(e.createdBy || '').replace(/"/g, '""')}"\n`;
-            });
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `TangPor_${currentWalletType}_${getTodayStr()}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+            try {
+                if (expenses.length === 0) return showToast('ไม่มีข้อมูลให้ส่งออก', true);
+                let csv = '\uFEFFวันที่,หมวดหมู่,หมายเหตุ,จำนวนเงิน,ผู้บันทึก\n';
+                expenses.forEach(e => {
+                    csv += `${e.date},"${e.category}","${(e.note || '').replace(/"/g, '""')}",${e.amount},"${(e.createdBy || '').replace(/"/g, '""')}"\n`;
+                });
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `TangPor_${currentWalletType}_${getTodayStr()}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+            } catch (err) {
+                console.error(err);
+                showToast('ส่งออกไฟล์ CSV ไม่สำเร็จ', true);
+            }
         };
     </script>
 </body>
