@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ตังค์พอ (TangPor) - จัดการเงินรายวัน</title>
-    <!-- Favicon SVG ไอคอนกระปุกหมู แก้ปัญหา favicon.ico 404 -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐷</text></svg>">
+    <!-- Favicon & Apple Touch Icon (ตรงกับชื่อไฟล์ icon.JPEG บน GitHub) -->
+    <link rel="icon" type="image/jpeg" href="icon.JPEG">
+    <link rel="apple-touch-icon" href="icon.JPEG">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -53,8 +54,9 @@
     <div id="authScreen" class="min-h-screen w-full flex items-center justify-center p-4 bg-white">
         <div class="bg-white w-full max-w-md rounded-3xl border border-gray-100 shadow-lg p-6 sm:p-8">
             <div class="text-center mb-6">
-                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
-                    <i class="fa-solid fa-piggy-bank text-3xl"></i>
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner overflow-hidden">
+                    <img src="icon.JPEG" alt="ตังค์พอ" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <i class="fa-solid fa-wallet text-3xl hidden"></i>
                 </div>
                 <h1 class="text-2xl font-bold text-gray-800 tracking-tight">ตังค์พอ</h1>
                 <p class="text-sm text-gray-500 mt-1">คุมงบรายวัน & กระเป๋าคู่ ใช้ง่าย สบายใจ</p>
@@ -124,7 +126,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">
-                        <i class="fa-solid fa-piggy-bank"></i> ตังค์พอ
+                        <i class="fa-solid fa-wallet"></i> ตังค์พอ
                     </h1>
                     <p id="userGreeting" class="text-emerald-100 text-xs mt-0.5">สวัสดี</p>
                 </div>
