@@ -230,6 +230,14 @@
                             <div id="budgetProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
                         </div>
                     </div>
+
+                    <!-- กล่องแสดงยอดรวมจากบัญชีส่วนตัวของแต่ละคน (แสดงเฉพาะตอนอยู่โหมดกระเป๋าคู่) -->
+                    <div id="sharedMembersBreakdown" class="hidden mt-4 pt-4 border-t border-gray-100 space-y-2">
+                        <p class="text-[11px] font-semibold text-indigo-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-people-arrows"></i> ยอดเงินรวมจากบัญชีส่วนตัวของแต่ละคน
+                        </p>
+                        <div id="membersBalanceList" class="space-y-1.5"></div>
+                    </div>
                 </div>
 
                 <!-- Add Expense Card -->
@@ -339,10 +347,13 @@
             <p id="settingsWalletLabel" class="text-xs text-emerald-600 font-medium bg-emerald-50 px-3 py-1.5 rounded-lg inline-block">กระเป๋า: ส่วนตัว</p>
 
             <form id="settingsForm" class="space-y-3">
-                <div>
+                <div id="settingTotalBudgetGroup">
                     <label class="block text-xs text-gray-600 mb-1">งบประมาณรวมทั้งหมด (บาท)</label>
                     <input type="number" id="settingTotalBudget" required min="1" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 </div>
+                <p id="settingSharedNote" class="hidden text-xs text-indigo-700 bg-indigo-50 p-3 rounded-xl">
+                    <i class="fa-solid fa-circle-info mr-1"></i> งบของกระเป๋าคู่จะถูกดึงมารวมจาก <strong>บัญชีส่วนตัวของทุกคนในห้อง</strong> อัตโนมัติ (สามารถตั้งค่าวันเริ่ม-สิ้นสุดของกระเป๋าคู่ได้ที่นี่)
+                </p>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs text-gray-600 mb-1">วันที่เริ่ม</label>
@@ -479,6 +490,9 @@
         let expenses = [];
         let unsubscribeWallet = null;
         let unsubscribeExpenses = null;
+        let memberUnsubs = [];
+        let memberStats = {}; // { uid: { name, totalBudget, totalSpent, todaySpent, remaining } }
+        let lastMembersKey = '';
         let pendingDeleteExpId = null;
         let isSubmittingAuth = false;
         let isSubmittingExpense = false;
@@ -695,11 +709,75 @@
         });
 
         // ================= WALLET MANAGEMENT =================
+        function cleanupMemberListeners() {
+            memberUnsubs.forEach(fn => { try { fn(); } catch (e) {} });
+            memberUnsubs = [];
+            memberStats = {};
+            lastMembersKey = '';
+        }
+
         function cleanupListeners() {
             if (unsubscribeWallet) unsubscribeWallet();
             if (unsubscribeExpenses) unsubscribeExpenses();
             unsubscribeWallet = null;
             unsubscribeExpenses = null;
+            cleanupMemberListeners();
+        }
+
+        function listenToMembersPersonalWallets(members) {
+            const key = [...members].sort().join(',');
+            if (key === lastMembersKey) return;
+            cleanupMemberListeners();
+            lastMembersKey = key;
+
+            members.forEach(uid => {
+                memberStats[uid] = {
+                    name: uid === currentUser?.uid ? `${currentUserDisplayName} (คุณ)` : 'สมาชิก',
+                    totalBudget: 0,
+                    totalSpent: 0,
+                    todaySpent: 0,
+                    remaining: 0
+                };
+
+                // ดึงชื่อสมาชิก
+                const uUnsub = onSnapshot(doc(db, 'users', uid), (snap) => {
+                    if (snap.exists() && memberStats[uid]) {
+                        const dName = snap.data().displayName || 'สมาชิก';
+                        memberStats[uid].name = uid === currentUser?.uid ? `${dName} (คุณ)` : dName;
+                        renderDashboard();
+                    }
+                });
+
+                // ดึงงบประมาณส่วนตัว
+                const wUnsub = onSnapshot(doc(db, 'personal_wallets', uid), (snap) => {
+                    if (memberStats[uid]) {
+                        memberStats[uid].totalBudget = snap.exists() ? Number(snap.data().totalBudget || 0) : 0;
+                        memberStats[uid].remaining = memberStats[uid].totalBudget - memberStats[uid].totalSpent;
+                        renderDashboard();
+                    }
+                });
+
+                // ดึงรายจ่ายส่วนตัว
+                const eUnsub = onSnapshot(collection(db, 'personal_wallets', uid, 'expenses'), (snap) => {
+                    if (memberStats[uid]) {
+                        const todayStr = getTodayStr();
+                        let tSpent = 0;
+                        let dSpent = 0;
+                        snap.docs.forEach(d => {
+                            const data = d.data();
+                            const amt = Number(data.amount || 0);
+                            tSpent += amt;
+                            if (data.date === todayStr) dSpent += amt;
+                        });
+                        memberStats[uid].totalSpent = tSpent;
+                        memberStats[uid].todaySpent = dSpent;
+                        memberStats[uid].remaining = memberStats[uid].totalBudget - tSpent;
+                        renderDashboard();
+                    }
+                });
+
+                memberUnsubs.push(uUnsub, wUnsub, eUnsub);
+            });
         }
 
         window.switchWallet = (type) => {
@@ -711,6 +789,7 @@
             const dashboard = document.getElementById('dashboardContent');
             const sharedRoomInfo = document.getElementById('sharedRoomInfo');
             const sharedDeductOptions = document.getElementById('sharedDeductOptions');
+            const sharedMembersBreakdown = document.getElementById('sharedMembersBreakdown');
 
             if (type === 'personal') {
                 btnPersonal.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-white text-emerald-700 shadow transition flex items-center justify-center gap-1.5';
@@ -719,6 +798,7 @@
                 dashboard.classList.remove('hidden');
                 sharedRoomInfo.classList.add('hidden');
                 sharedDeductOptions.classList.add('hidden');
+                sharedMembersBreakdown.classList.add('hidden');
                 if (currentUser) listenToWallet('personal_wallets', currentUser.uid);
             } else {
                 btnShared.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-white text-indigo-700 shadow transition flex items-center justify-center gap-1.5';
@@ -732,6 +812,7 @@
                     dashboard.classList.remove('hidden');
                     sharedRoomInfo.classList.remove('hidden');
                     sharedDeductOptions.classList.remove('hidden');
+                    sharedMembersBreakdown.classList.remove('hidden');
                     document.getElementById('sharedRoomCodeDisplay').textContent = currentSharedWalletId;
                     listenToWallet('shared_wallets', currentSharedWalletId);
                 }
@@ -746,6 +827,9 @@
                     walletData = snap.data();
                 } else {
                     walletData = { totalBudget: 0, startDate: getTodayStr(), endDate: getTodayStr(), members: [] };
+                }
+                if (colName === 'shared_wallets') {
+                    listenToMembersPersonalWallets(walletData.members || []);
                 }
                 renderDashboard();
             });
@@ -768,7 +852,7 @@
             setLoading(true, 'กำลังสร้างกระเป๋าคู่...');
             try {
                 await setDoc(doc(db, 'shared_wallets', code), {
-                    totalBudget: 10000,
+                    totalBudget: 0,
                     startDate: today,
                     endDate: endStr,
                     members: [currentUser.uid]
@@ -942,7 +1026,6 @@
                     showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
                 }
 
-                // รีเซ็ตเฉพาะช่องกรอกเงินและหมายเหตุ โดยคงค่า checkbox กระเป๋าคู่ไว้
                 document.getElementById('expAmount').value = '';
                 document.getElementById('expNote').value = '';
             } catch (err) {
@@ -983,12 +1066,42 @@
 
         // ================= RENDER DASHBOARD =================
         window.renderDashboard = () => {
-            const totalBudget = Number(walletData.totalBudget || 0);
-            const totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-            const remaining = totalBudget - totalSpent;
-
             const todayStr = getTodayStr();
-            const todaySpent = expenses.filter(e => e.date === todayStr).reduce((sum, e) => sum + Number(e.amount || 0), 0);
+            const isShared = currentWalletType === 'shared';
+
+            let totalBudget = 0;
+            let totalSpent = 0;
+            let todaySpent = 0;
+            let remaining = 0;
+
+            if (isShared) {
+                // ดึงยอดรวมจากบัญชีส่วนตัวของทุกคนในห้องมารวมกัน
+                const statsList = Object.values(memberStats);
+                totalBudget = statsList.reduce((sum, m) => sum + Number(m.totalBudget || 0), 0);
+                totalSpent = statsList.reduce((sum, m) => sum + Number(m.totalSpent || 0), 0);
+                todaySpent = statsList.reduce((sum, m) => sum + Number(m.todaySpent || 0), 0);
+                remaining = totalBudget - totalSpent;
+
+                // แสดงรายละเอียดของแต่ละคน
+                const listContainer = document.getElementById('membersBalanceList');
+                if (listContainer) {
+                    if (statsList.length === 0) {
+                        listContainer.innerHTML = '<p class="text-[11px] text-gray-400">กำลังโหลดยอดสมาชิก...</p>';
+                    } else {
+                        listContainer.innerHTML = statsList.map(m => `
+                            <div class="flex items-center justify-between text-xs bg-indigo-50/60 px-3 py-2 rounded-xl border border-indigo-100/70">
+                                <span class="font-medium text-gray-700">${escapeHtml(m.name)}</span>
+                                <span class="font-bold ${m.remaining < 0 ? 'text-rose-600' : 'text-indigo-700'}">${formatBaht(m.remaining)} <span class="text-[10px] font-normal text-gray-400">/ ${formatBaht(m.totalBudget)}</span></span>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } else {
+                totalBudget = Number(walletData.totalBudget || 0);
+                totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+                todaySpent = expenses.filter(e => e.date === todayStr).reduce((sum, e) => sum + Number(e.amount || 0), 0);
+                remaining = totalBudget - totalSpent;
+            }
 
             const startDate = parseLocalDate(walletData.startDate || todayStr);
             const endDate = parseLocalDate(walletData.endDate || todayStr);
@@ -1004,7 +1117,9 @@
             const todayEl = document.getElementById('todayBudgetAmount');
             todayEl.textContent = formatBaht(todayLeft);
             todayEl.className = `text-3xl font-bold mt-1 ${todayLeft < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
-            document.getElementById('budgetCardLabel').textContent = daysLeft > 0 ? 'งบคงเหลือที่ใช้ได้วันนี้ (ทบยอดอัตโนมัติ)' : 'ครบกำหนดงบประมาณแล้ว';
+            document.getElementById('budgetCardLabel').textContent = isShared
+                ? (daysLeft > 0 ? 'งบรวมที่ใช้ได้วันนี้ (รวมจากบัญชีส่วนตัว)' : 'ครบกำหนดงบประมาณแล้ว')
+                : (daysLeft > 0 ? 'งบคงเหลือที่ใช้ได้วันนี้ (ทบยอดอัตโนมัติ)' : 'ครบกำหนดงบประมาณแล้ว');
             document.getElementById('daysLeftBadge').textContent = daysLeft > 0 ? `เหลือ ${daysLeft} วัน` : 'เลยกำหนด';
 
             const remEl = document.getElementById('totalRemainingAmount');
@@ -1021,7 +1136,8 @@
             bar.style.width = `${pct}%`;
             bar.className = `h-full rounded-full transition-all duration-500 ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`;
 
-            // Category Breakdown
+            // Category Breakdown (จากรายการของกระเป๋าที่เปิดอยู่)
+            const listTotalSpent = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
             const catTotals = {};
             expenses.forEach(e => {
                 catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0);
@@ -1033,7 +1149,7 @@
                 catContainer.innerHTML = Object.entries(catTotals)
                     .sort((a, b) => b[1] - a[1])
                     .map(([cat, amt]) => {
-                        const p = totalSpent > 0 ? (amt / totalSpent) * 100 : 0;
+                        const p = listTotalSpent > 0 ? (amt / listTotalSpent) * 100 : 0;
                         return `
                             <div>
                                 <div class="flex justify-between mb-1">
@@ -1085,7 +1201,11 @@
 
         // ================= SETTINGS MODAL =================
         window.openSettingsModal = () => {
-            document.getElementById('settingsWalletLabel').textContent = `กระเป๋า: ${currentWalletType === 'personal' ? 'ส่วนตัว' : 'กระเป๋าคู่'}`;
+            const isShared = currentWalletType === 'shared';
+            document.getElementById('settingsWalletLabel').textContent = `กระเป๋า: ${isShared ? 'กระเป๋าคู่' : 'ส่วนตัว'}`;
+            document.getElementById('settingTotalBudgetGroup').classList.toggle('hidden', isShared);
+            document.getElementById('settingTotalBudget').required = !isShared;
+            document.getElementById('settingSharedNote').classList.toggle('hidden', !isShared);
             document.getElementById('settingTotalBudget').value = walletData.totalBudget || '';
             document.getElementById('settingStartDate').value = walletData.startDate || getTodayStr();
             document.getElementById('settingEndDate').value = walletData.endDate || getTodayStr();
@@ -1096,23 +1216,25 @@
         document.getElementById('settingsForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!currentUser) return;
-            const totalBudget = parseFloat(document.getElementById('settingTotalBudget').value);
+            const isShared = currentWalletType === 'shared';
+            const totalBudget = isShared ? 0 : parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
             const endDate = document.getElementById('settingEndDate').value;
 
-            if (!totalBudget || totalBudget <= 0) {
+            if (!isShared && (!totalBudget || totalBudget <= 0)) {
                 return showToast('กรุณากรอกงบประมาณให้ถูกต้อง', true);
             }
             if (startDate > endDate) {
                 return showToast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่ม', true);
             }
 
-            const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
-            const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
+            const colName = isShared ? 'shared_wallets' : 'personal_wallets';
+            const docId = isShared ? currentSharedWalletId : currentUser.uid;
             if (!docId) return;
 
             try {
-                await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate }, { merge: true });
+                const payload = isShared ? { startDate, endDate } : { totalBudget, startDate, endDate };
+                await setDoc(doc(db, colName, docId), payload, { merge: true });
                 closeSettingsModal();
                 showToast('บันทึกการตั้งค่างบประมาณแล้ว');
             } catch (err) {
