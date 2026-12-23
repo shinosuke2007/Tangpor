@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ตังค์พอ - จัดการเงินรายวัน</title>
-    <!-- Favicon ไอคอนกระปุกออมสินบนแท็บเบราว์เซอร์ -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23059669'/><text y='.9em' x='50%' text-anchor='middle' font-size='65'>🐷</text></svg>">
+    <title>ตังค์พอ (TangPor) - จัดการเงินรายวัน</title>
+    <!-- Favicon SVG ไอคอนกระปุกหมู แก้ปัญหา favicon.ico 404 -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐷</text></svg>">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -57,7 +57,7 @@
                     <i class="fa-solid fa-piggy-bank text-3xl"></i>
                 </div>
                 <h1 class="text-2xl font-bold text-gray-800 tracking-tight">ตังค์พอ</h1>
-                <p class="text-sm text-gray-500 mt-1">กระเป๋าเงินอัจฉริยะ คุมงบรายวัน & กระเป๋าคู่</p>
+                <p class="text-sm text-gray-500 mt-1">คุมงบรายวัน & กระเป๋าคู่ ใช้ง่าย สบายใจ</p>
             </div>
 
             <!-- Tabs: เข้าสู่ระบบ / สมัครสมาชิก -->
@@ -165,7 +165,7 @@
                     <i class="fa-solid fa-plus mr-1"></i> สร้างกระเป๋าคู่ใหม่
                 </button>
                 <div class="flex items-center gap-2">
-                    <input type="text" id="joinWalletCode" maxlength="6" placeholder="กรอกรหัสห้อง (6 หลัก)" class="flex-1 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="joinWalletCode" placeholder="กรอกรหัสห้อง (6 หลัก)" class="flex-1 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <button onclick="joinSharedWallet()" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold rounded-xl transition">
                         เข้าร่วม
                     </button>
@@ -176,14 +176,19 @@
             <div id="dashboardContent" class="space-y-4">
 
                 <!-- Shared Wallet Room Code Bar -->
-                <div id="sharedRoomInfo" class="hidden bg-indigo-50 border border-indigo-100 rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                <div id="sharedRoomInfo" class="hidden bg-indigo-50 border border-indigo-100 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-indigo-600 font-medium">รหัสห้องกระเป๋าคู่:</span>
+                        <span class="text-xs text-indigo-600 font-medium">รหัสห้อง:</span>
                         <span id="sharedRoomCodeDisplay" class="text-sm font-bold text-indigo-900 tracking-wider bg-white px-2 py-0.5 rounded-lg border border-indigo-200">-</span>
                     </div>
-                    <button onclick="copySharedCode()" class="text-xs bg-indigo-600 text-white px-2.5 py-1 rounded-lg hover:bg-indigo-700 transition">
-                        <i class="fa-regular fa-copy"></i> คัดลอก
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="copySharedCode()" class="text-xs bg-indigo-600 text-white px-2.5 py-1 rounded-lg hover:bg-indigo-700 transition">
+                            <i class="fa-regular fa-copy"></i> คัดลอก
+                        </button>
+                        <button onclick="openLeaveSharedModal()" class="text-xs bg-rose-500 text-white px-2.5 py-1 rounded-lg hover:bg-rose-600 transition">
+                            <i class="fa-solid fa-right-from-bracket"></i> ออก
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Summary Budget Card (Smart Rollover) -->
@@ -274,7 +279,7 @@
                             </label>
                         </div>
 
-                        <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-md shadow-emerald-600/20 transition transform active:scale-95">
+                        <button type="submit" id="expSubmitBtn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-md shadow-emerald-600/20 transition transform active:scale-95">
                             บันทึกรายจ่าย
                         </button>
                     </form>
@@ -334,7 +339,7 @@
             <form id="settingsForm" class="space-y-3">
                 <div>
                     <label class="block text-xs text-gray-600 mb-1">งบประมาณรวมทั้งหมด (บาท)</label>
-                    <input type="number" id="settingTotalBudget" required min="1" step="0.01" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="number" id="settingTotalBudget" required min="1" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -350,6 +355,69 @@
                     บันทึกการตั้งค่า
                 </button>
             </form>
+        </div>
+    </div>
+
+    <!-- ================= LEAVE SHARED WALLET MODAL ================= -->
+    <div id="leaveSharedModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-right-from-bracket text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-gray-800">ออกจากกระเป๋าคู่?</h3>
+                <p class="text-xs text-gray-500 mt-1">คุณสามารถนำรหัสห้องมากรอกเพื่อกลับเข้ามาใหม่ได้ภายหลัง</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeLeaveSharedModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold rounded-xl transition">
+                    ยกเลิก
+                </button>
+                <button onclick="confirmLeaveSharedWallet()" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold rounded-xl shadow transition">
+                    ออกเลย
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= LOGOUT CONFIRM MODAL ================= -->
+    <div id="logoutModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-right-from-bracket text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-gray-800">ออกจากระบบ?</h3>
+                <p class="text-xs text-gray-500 mt-1">คุณต้องการออกจากบัญชีผู้ใช้นี้ใช่หรือไม่</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeLogoutModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold rounded-xl transition">
+                    ยกเลิก
+                </button>
+                <button onclick="confirmLogout()" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold rounded-xl shadow transition">
+                    ออกจากระบบ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= DELETE EXPENSE CONFIRM MODAL ================= -->
+    <div id="deleteExpenseModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-trash-can text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-gray-800">ลบรายการนี้?</h3>
+                <p class="text-xs text-gray-500 mt-1">เมื่อลบแล้วจะไม่สามารถกู้คืนได้</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteExpenseModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold rounded-xl transition">
+                    ยกเลิก
+                </button>
+                <button onclick="confirmDeleteExpense()" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold rounded-xl shadow transition">
+                    ลบรายการ
+                </button>
+            </div>
         </div>
     </div>
 
@@ -378,19 +446,18 @@
             onSnapshot,
             query,
             orderBy,
-            arrayUnion
+            arrayUnion,
+            arrayRemove
         } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
-        // ============================================================
-        // วาง firebaseConfig ของคุณตรงนี้ครับ
-        // ============================================================
+        // Firebase Configuration ของโปรเจกต์ Tangpor
         const firebaseConfig = {
             apiKey: "AIzaSyAvei2DXRT6TyZx4Z7hYgPu-j40Ov5XKzc",
             authDomain: "pocketflow-app-2b144.firebaseapp.com",
             projectId: "pocketflow-app-2b144",
             storageBucket: "pocketflow-app-2b144.firebasestorage.app",
-            messagingSenderId: "62193926262",
-            appId: "1:62193926262:web:2fd38d2ec7627db161b8d7",
+            messagingSenderId: "621939926262",
+            appId: "1:621939926262:web:2fd38d2ec7627db161b8d7",
             measurementId: "G-BCQDYQ27EJ"
         };
 
@@ -410,26 +477,23 @@
         let expenses = [];
         let unsubscribeWallet = null;
         let unsubscribeExpenses = null;
+        let pendingDeleteExpId = null;
+        let isSubmittingAuth = false;
+        let isSubmittingExpense = false;
 
-        // Security Helper: ป้องกัน XSS จากข้อความหมายเหตุ
+        // UI & Security Helpers
         function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
         }
 
-        // Date Helper: แปลง YYYY-MM-DD เป็น Local Date แบบไม่เพี้ยน Timezone
-        function parseLocalDate(dateStr) {
-            if (!dateStr || typeof dateStr !== 'string') return new Date();
-            const parts = dateStr.split('-').map(Number);
-            if (parts.length !== 3 || parts.some(isNaN)) return new Date();
-            return new Date(parts[0], parts[1] - 1, parts[2]);
+        function formatBaht(num) {
+            const n = Number(num || 0);
+            const absStr = Math.abs(n).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            return n < 0 ? `-฿${absStr}` : `฿${absStr}`;
         }
 
-        // UI Helper Functions
         window.showToast = (message, isError = false) => {
             const toast = document.getElementById('toast');
             const content = document.getElementById('toastContent');
@@ -471,10 +535,13 @@
 
         function getTodayStr() {
             const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function parseLocalDate(dateStr) {
+            const [y, m, d] = (dateStr || getTodayStr()).split('-').map(Number);
+            return new Date(y, (m || 1) - 1, d || 1);
         }
 
         // ================= AUTH LOGIC =================
@@ -500,6 +567,8 @@
 
         document.getElementById('authForm').addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (isSubmittingAuth) return;
+
             const rawUsername = document.getElementById('authUsername').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
             const password = document.getElementById('authPassword').value;
             const displayName = document.getElementById('authDisplayName').value.trim() || rawUsername;
@@ -510,6 +579,7 @@
             }
             const email = `${rawUsername}@pocketflow.app`;
 
+            isSubmittingAuth = true;
             setLoading(true, authMode === 'login' ? 'กำลังเข้าสู่ระบบ...' : 'กำลังสร้างบัญชี...');
             try {
                 if (authMode === 'login') {
@@ -528,16 +598,17 @@
                     msg = 'Username นี้มีผู้ใช้งานแล้ว';
                 } else if (err.code === 'auth/weak-password') {
                     msg = 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
-                } else if (err.code === 'auth/api-key-not-valid') {
-                    msg = 'กรุณาใส่ firebaseConfig จริงของคุณในโค้ดก่อนใช้งาน';
                 }
                 showToast(msg, true);
             } finally {
+                isSubmittingAuth = false;
                 setLoading(false);
             }
         });
 
         window.handleGoogleLogin = async () => {
+            if (isSubmittingAuth) return;
+            isSubmittingAuth = true;
             setLoading(true, 'กำลังเชื่อมต่อ Google...');
             try {
                 const res = await signInWithPopup(auth, googleProvider);
@@ -546,18 +617,36 @@
                 console.error('Google Sign-In error:', err);
                 let msg = 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้';
                 if (err.code === 'auth/popup-closed-by-user') msg = 'คุณปิดหน้าต่างเข้าสู่ระบบ Google ก่อนเสร็จสิ้น';
-                else if (err.code === 'auth/operation-not-allowed') msg = 'กรุณาเปิดใช้งาน Google Sign-in ใน Firebase Console > Authentication > Sign-in method ก่อนครับ';
-                else if (err.code === 'auth/unauthorized-domain') msg = 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase (ต้องเพิ่มโดเมนใน Authorized domains)';
+                else if (err.code === 'auth/operation-not-allowed') msg = 'กรุณาเปิดใช้งาน Google Sign-in ใน Firebase Console ก่อนครับ';
+                else if (err.code === 'auth/unauthorized-domain') msg = 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase (Authorized domains)';
                 else msg = `ไม่สามารถเข้าสู่ระบบด้วย Google ได้ (${err.code || err.message})`;
                 showToast(msg, true);
             } finally {
+                isSubmittingAuth = false;
                 setLoading(false);
             }
         };
 
-        window.handleLogout = async () => {
-            await signOut(auth);
-            showToast('ออกจากระบบแล้ว');
+        // Logout Modal Controls
+        window.handleLogout = () => {
+            const modal = document.getElementById('logoutModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeLogoutModal = () => {
+            const modal = document.getElementById('logoutModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.confirmLogout = async () => {
+            closeLogoutModal();
+            try {
+                await signOut(auth);
+                showToast('ออกจากระบบแล้ว');
+            } catch (err) {
+                console.error(err);
+                showToast('ออกจากระบบไม่สำเร็จ', true);
+            }
         };
 
         async function ensureUserDocument(user, defaultName) {
@@ -567,7 +656,7 @@
                 const today = getTodayStr();
                 const end = new Date();
                 end.setDate(end.getDate() + 30);
-                const endStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+                const endStr = new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().split('T')[0];
 
                 await setDoc(userRef, {
                     displayName: defaultName || user.displayName || 'ผู้ใช้',
@@ -588,7 +677,7 @@
                 const userSnap = await getDoc(doc(db, 'users', user.uid));
                 const uData = userSnap.data() || {};
                 currentSharedWalletId = uData.sharedWalletId || null;
-                currentUserDisplayName = uData.displayName || user.displayName || 'ฉัน';
+                currentUserDisplayName = uData.displayName || user.displayName || 'คุณ';
 
                 document.getElementById('userGreeting').textContent = `สวัสดี, ${currentUserDisplayName}`;
                 document.getElementById('authScreen').classList.add('hidden');
@@ -597,7 +686,6 @@
                 switchWallet('personal');
             } else {
                 currentUser = null;
-                currentUserDisplayName = 'ฉัน';
                 cleanupListeners();
                 document.getElementById('authScreen').classList.remove('hidden');
                 document.getElementById('mainApp').classList.add('hidden');
@@ -606,23 +694,15 @@
 
         // ================= WALLET MANAGEMENT =================
         function cleanupListeners() {
-            if (unsubscribeWallet) {
-                unsubscribeWallet();
-                unsubscribeWallet = null;
-            }
-            if (unsubscribeExpenses) {
-                unsubscribeExpenses();
-                unsubscribeExpenses = null;
-            }
+            if (unsubscribeWallet) unsubscribeWallet();
+            if (unsubscribeExpenses) unsubscribeExpenses();
+            unsubscribeWallet = null;
+            unsubscribeExpenses = null;
         }
 
         window.switchWallet = (type) => {
-            if (!currentUser) return;
             currentWalletType = type;
-            // ล้างข้อมูลชั่วคราวก่อนโหลดกระเป๋าใหม่ เพื่อกันตัวเลขเก่ากระพริบค้าง
-            walletData = { totalBudget: 0, startDate: getTodayStr(), endDate: getTodayStr(), members: [] };
             expenses = [];
-
             const btnPersonal = document.getElementById('btnWalletPersonal');
             const btnShared = document.getElementById('btnWalletShared');
             const setupCard = document.getElementById('sharedWalletSetup');
@@ -637,7 +717,7 @@
                 dashboard.classList.remove('hidden');
                 sharedRoomInfo.classList.add('hidden');
                 sharedDeductOptions.classList.add('hidden');
-                listenToWallet('personal_wallets', currentUser.uid);
+                if (currentUser) listenToWallet('personal_wallets', currentUser.uid);
             } else {
                 btnShared.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-white text-indigo-700 shadow transition flex items-center justify-center gap-1.5';
                 btnPersonal.className = 'flex-1 py-2 text-xs font-semibold rounded-lg text-emerald-100 hover:text-white transition flex items-center justify-center gap-1.5';
@@ -666,17 +746,12 @@
                     walletData = { totalBudget: 0, startDate: getTodayStr(), endDate: getTodayStr(), members: [] };
                 }
                 renderDashboard();
-            }, (err) => {
-                console.error('Wallet listener error:', err);
-                showToast('โหลดข้อมูลกระเป๋าไม่สำเร็จ', true);
             });
 
             const expQuery = query(collection(db, colName, docId, 'expenses'), orderBy('createdAt', 'desc'));
             unsubscribeExpenses = onSnapshot(expQuery, (snap) => {
                 expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderDashboard();
-            }, (err) => {
-                console.error('Expenses listener error:', err);
             });
         }
 
@@ -686,7 +761,7 @@
             const today = getTodayStr();
             const end = new Date();
             end.setDate(end.getDate() + 30);
-            const endStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+            const endStr = new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().split('T')[0];
 
             setLoading(true, 'กำลังสร้างกระเป๋าคู่...');
             try {
@@ -724,11 +799,39 @@
                 await updateDoc(ref, { members: arrayUnion(currentUser.uid) });
                 await updateDoc(doc(db, 'users', currentUser.uid), { sharedWalletId: code });
                 currentSharedWalletId = code;
+                document.getElementById('joinWalletCode').value = '';
                 showToast('เชื่อมต่อกระเป๋าคู่สำเร็จ!');
                 switchWallet('shared');
             } catch (err) {
                 console.error(err);
                 showToast('เข้าร่วมไม่สำเร็จ', true);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        // Leave Shared Wallet Modal Controls
+        window.openLeaveSharedModal = () => {
+            document.getElementById('leaveSharedModal').classList.remove('hidden');
+        };
+        window.closeLeaveSharedModal = () => {
+            document.getElementById('leaveSharedModal').classList.add('hidden');
+        };
+        window.confirmLeaveSharedWallet = async () => {
+            closeLeaveSharedModal();
+            if (!currentUser || !currentSharedWalletId) return;
+
+            setLoading(true, 'กำลังออกจากกระเป๋าคู่...');
+            try {
+                const roomRef = doc(db, 'shared_wallets', currentSharedWalletId);
+                await updateDoc(roomRef, { members: arrayRemove(currentUser.uid) }).catch(() => {});
+                await updateDoc(doc(db, 'users', currentUser.uid), { sharedWalletId: null });
+                currentSharedWalletId = null;
+                showToast('ออกจากกระเป๋าคู่แล้ว');
+                switchWallet('shared');
+            } catch (err) {
+                console.error(err);
+                showToast('ไม่สามารถออกจากกระเป๋าคู่ได้', true);
             } finally {
                 setLoading(false);
             }
@@ -740,40 +843,44 @@
                 if (navigator.clipboard && window.isSecureContext) {
                     await navigator.clipboard.writeText(currentSharedWalletId);
                 } else {
-                    const temp = document.createElement('input');
-                    temp.value = currentSharedWalletId;
-                    document.body.appendChild(temp);
-                    temp.select();
+                    const ta = document.createElement('textarea');
+                    ta.value = currentSharedWalletId;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
                     document.execCommand('copy');
-                    document.body.removeChild(temp);
+                    document.body.removeChild(ta);
                 }
                 showToast('คัดลอกรหัสห้องแล้ว');
             } catch (err) {
-                showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกเอง', true);
+                showToast(`รหัสห้อง: ${currentSharedWalletId}`);
             }
         };
 
         // ================= ADD EXPENSE & AUTO SPLIT-HALF =================
         document.getElementById('expenseForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!currentUser) return;
+            if (isSubmittingExpense || !currentUser) return;
 
             const amount = parseFloat(document.getElementById('expAmount').value);
             const category = document.getElementById('expCategory').value;
             const note = document.getElementById('expNote').value.trim();
 
-            if (!Number.isFinite(amount) || amount <= 0) return showToast('กรุณากรอกจำนวนเงินให้ถูกต้อง', true);
+            if (!amount || isNaN(amount) || amount <= 0) {
+                return showToast('กรุณากรอกจำนวนเงินให้ถูกต้อง', true);
+            }
 
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
-            if (!docId) return showToast('ยังไม่ได้เชื่อมต่อกระเป๋าคู่', true);
+            if (!docId) return showToast('กรุณาเชื่อมต่อกระเป๋าคู่ก่อนบันทึก', true);
 
             const today = getTodayStr();
             const nowIso = new Date().toISOString();
 
+            isSubmittingExpense = true;
             setLoading(true, 'กำลังบันทึก...');
             try {
-                // 1. บันทึกลงกระเป๋าหลักที่เปิดอยู่
                 await addDoc(collection(db, colName, docId, 'expenses'), {
                     amount,
                     category,
@@ -783,7 +890,6 @@
                     createdBy: currentUserDisplayName
                 });
 
-                // 2. ถ้าอยู่โหมดกระเป๋าคู่ ตรวจสอบตัวเลือกหักบัญชีส่วนตัว
                 if (currentWalletType === 'shared') {
                     const deductMe = document.getElementById('deductMyPersonal').checked;
                     const deductPartner = document.getElementById('deductPartnerPersonal').checked;
@@ -822,7 +928,7 @@
                     if (isSplit) {
                         showToast(`บันทึกแล้ว! หักกระเป๋าคู่ ฿${amount} และหารครึ่งคนละ ฿${splitAmount}`);
                     } else if (deductPartner && !hasPartner) {
-                        showToast('บันทึกกระเป๋าคู่แล้ว (ยังไม่มีแฟน/เพื่อนในห้อง จึงยังไม่หักบัญชีอีกฝ่าย)');
+                        showToast('บันทึกกระเป๋าคู่แล้ว (ยังไม่มีแฟน/เพื่อนในห้อง)');
                     } else if (deductMe) {
                         showToast(`บันทึกแล้ว! หักกระเป๋าคู่และบัญชีส่วนตัวของคุณ ฿${amount}`);
                     } else if (deductPartner) {
@@ -834,20 +940,31 @@
                     showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
                 }
 
-                // ล้างเฉพาะช่องกรอกเงินและหมายเหตุ โดยคงค่า checkbox เดิมไว้
+                // รีเซ็ตเฉพาะช่องกรอกเงินและหมายเหตุ โดยคงค่า checkbox กระเป๋าคู่ไว้
                 document.getElementById('expAmount').value = '';
                 document.getElementById('expNote').value = '';
             } catch (err) {
                 console.error(err);
                 showToast('บันทึกไม่สำเร็จ', true);
             } finally {
+                isSubmittingExpense = false;
                 setLoading(false);
             }
         });
 
-        window.deleteExpense = async (expId) => {
-            if (!currentUser) return;
-            if (!confirm('ต้องการลบรายการนี้ใช่หรือไม่?')) return;
+        // Delete Expense Modal Controls
+        window.deleteExpense = (expId) => {
+            pendingDeleteExpId = expId;
+            document.getElementById('deleteExpenseModal').classList.remove('hidden');
+        };
+        window.closeDeleteExpenseModal = () => {
+            pendingDeleteExpId = null;
+            document.getElementById('deleteExpenseModal').classList.add('hidden');
+        };
+        window.confirmDeleteExpense = async () => {
+            const expId = pendingDeleteExpId;
+            closeDeleteExpenseModal();
+            if (!expId || !currentUser) return;
 
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
@@ -882,18 +999,22 @@
             const todayBudget = daysLeft > 0 ? (remaining + todaySpent) / daysLeft : remaining;
             const todayLeft = todayBudget - todaySpent;
 
-            document.getElementById('todayBudgetAmount').textContent = `฿${todayLeft.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-            document.getElementById('todayBudgetAmount').className = `text-3xl font-bold mt-1 ${todayLeft < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+            const todayEl = document.getElementById('todayBudgetAmount');
+            todayEl.textContent = formatBaht(todayLeft);
+            todayEl.className = `text-3xl font-bold mt-1 ${todayLeft < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
             document.getElementById('budgetCardLabel').textContent = daysLeft > 0 ? 'งบคงเหลือที่ใช้ได้วันนี้ (ทบยอดอัตโนมัติ)' : 'ครบกำหนดงบประมาณแล้ว';
             document.getElementById('daysLeftBadge').textContent = daysLeft > 0 ? `เหลือ ${daysLeft} วัน` : 'เลยกำหนด';
 
-            document.getElementById('totalRemainingAmount').textContent = `฿${remaining.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
-            document.getElementById('todaySpentAmount').textContent = `฿${todaySpent.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
-            document.getElementById('baseDailyBudget').textContent = `฿${baseDaily.toLocaleString('th-TH', { maximumFractionDigits: 0 })}`;
+            const remEl = document.getElementById('totalRemainingAmount');
+            remEl.textContent = formatBaht(remaining);
+            remEl.className = `text-sm font-bold mt-0.5 ${remaining < 0 ? 'text-rose-600' : 'text-gray-800'}`;
+
+            document.getElementById('todaySpentAmount').textContent = formatBaht(todaySpent);
+            document.getElementById('baseDailyBudget').textContent = formatBaht(Math.round(baseDaily));
 
             const pct = totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
             document.getElementById('totalSpentPercent').textContent = `${pct.toFixed(0)}%`;
-            document.getElementById('totalBudgetText').textContent = `จาก ฿${totalBudget.toLocaleString('th-TH')}`;
+            document.getElementById('totalBudgetText').textContent = `จาก ${formatBaht(totalBudget)}`;
             const bar = document.getElementById('budgetProgressBar');
             bar.style.width = `${pct}%`;
             bar.className = `h-full rounded-full transition-all duration-500 ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`;
@@ -915,7 +1036,7 @@
                             <div>
                                 <div class="flex justify-between mb-1">
                                     <span class="font-medium text-gray-700">${getCategoryIcon(cat)} ${escapeHtml(cat)}</span>
-                                    <span class="font-semibold text-gray-800">฿${amt.toLocaleString('th-TH')} (${p.toFixed(0)}%)</span>
+                                    <span class="font-semibold text-gray-800">${formatBaht(amt)} (${p.toFixed(0)}%)</span>
                                 </div>
                                 <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                                     <div class="h-full bg-emerald-500 rounded-full" style="width: ${p}%"></div>
@@ -949,9 +1070,9 @@
                                 <p class="text-[10px] text-gray-400">${escapeHtml(e.date)} • ${escapeHtml(e.createdBy || '')}</p>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0 ml-2">
-                            <span class="text-sm font-bold text-rose-600">-฿${Number(e.amount).toLocaleString('th-TH')}</span>
-                            <button onclick="deleteExpense('${escapeHtml(e.id)}')" class="text-gray-300 hover:text-rose-500 transition p-1">
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-sm font-bold text-rose-600">-${formatBaht(e.amount)}</span>
+                            <button onclick="deleteExpense('${escapeHtml(e.id)}')" class="text-gray-300 hover:text-rose-500 transition p-1" title="ลบรายการ">
                                 <i class="fa-solid fa-trash-can text-xs"></i>
                             </button>
                         </div>
@@ -973,21 +1094,20 @@
         document.getElementById('settingsForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!currentUser) return;
-
             const totalBudget = parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
             const endDate = document.getElementById('settingEndDate').value;
 
-            if (!Number.isFinite(totalBudget) || totalBudget <= 0) {
+            if (!totalBudget || totalBudget <= 0) {
                 return showToast('กรุณากรอกงบประมาณให้ถูกต้อง', true);
             }
-            if (parseLocalDate(endDate) < parseLocalDate(startDate)) {
+            if (startDate > endDate) {
                 return showToast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่ม', true);
             }
 
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
-            if (!docId) return showToast('ยังไม่ได้เชื่อมต่อกระเป๋าคู่', true);
+            if (!docId) return;
 
             try {
                 await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate }, { merge: true });
@@ -1008,16 +1128,13 @@
                 const { data: { text } } = await Tesseract.recognize(file, 'tha+eng');
                 const matches = text.match(/(\d{1,3}(?:,\d{3})*\.\d{2})/g);
                 if (matches && matches.length > 0) {
-                    const numbers = matches
-                        .map(m => parseFloat(m.replace(/,/g, '')))
-                        .filter(n => Number.isFinite(n) && n > 0);
-                    if (numbers.length > 0) {
-                        // เลือกค่าที่มากที่สุดในสลิป (มักเป็นยอดโอนจริง แทนค่าธรรมเนียม 0.00)
-                        const amount = Math.max(...numbers);
+                    const amounts = matches.map(m => parseFloat(m.replace(/,/g, ''))).filter(n => !isNaN(n) && n > 0);
+                    if (amounts.length > 0) {
+                        const amount = Math.max(...amounts);
                         document.getElementById('expAmount').value = amount;
-                        showToast(`สแกนพบยอดเงิน ฿${amount.toLocaleString('th-TH')}`);
+                        showToast(`สแกนพบยอดเงิน ฿${amount}`);
                     } else {
-                        showToast('ไม่พบยอดเงินที่มากกว่า 0 ในรูป กรุณากรอกเอง', true);
+                        showToast('ไม่พบยอดเงินในรูป กรุณากรอกเอง', true);
                     }
                 } else {
                     showToast('ไม่พบยอดเงินในรูป กรุณากรอกเอง', true);
@@ -1036,7 +1153,7 @@
             if (expenses.length === 0) return showToast('ไม่มีข้อมูลให้ส่งออก', true);
             let csv = '\uFEFFวันที่,หมวดหมู่,หมายเหตุ,จำนวนเงิน,ผู้บันทึก\n';
             expenses.forEach(e => {
-                csv += `${e.date},"${(e.category || '').replace(/"/g, '""')}","${(e.note || '').replace(/"/g, '""')}",${e.amount},"${(e.createdBy || '').replace(/"/g, '""')}"\n`;
+                csv += `${e.date},"${e.category}","${(e.note || '').replace(/"/g, '""')}",${e.amount},"${(e.createdBy || '').replace(/"/g, '""')}"\n`;
             });
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
