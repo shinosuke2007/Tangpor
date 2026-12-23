@@ -919,7 +919,7 @@
             }
         });
 
-        // ================= SLIP OCR (หลายรูป + ลบลายน้ำสลิป K+ + รองรับเลขไม่มีทศนิยม) =================
+        // ================= SLIP OCR (หลายรูป + ครอปขยาย 2 เท่าเฉพาะโซนยอดเงินแก้สลิป K+) =================
         window.handleSlipUpload = async (event) => {
             const files = Array.from(event.target.files || []);
             if (files.length === 0) return;
@@ -930,22 +930,28 @@
             const foundAmounts = [];
             let worker = null;
 
-            async function preprocessImage(file) {
+            async function preprocessImage(file, threshold = 130, cropAmountZone = false) {
                 return new Promise((resolve) => {
                     const img = new Image();
                     const url = URL.createObjectURL(file);
                     img.onload = () => {
+                        const startY = cropAmountZone ? Math.floor(img.height * 0.50) : 0;
+                        const cropH = cropAmountZone ? Math.floor(img.height * 0.38) : img.height;
+                        const startX = cropAmountZone ? Math.floor(img.width * 0.25) : 0;
+                        const cropW = cropAmountZone ? Math.floor(img.width * 0.55) : img.width;
+
+                        const scale = cropAmountZone ? 2 : 1;
                         const canvas = document.createElement('canvas');
                         const ctx = canvas.getContext('2d');
-                        canvas.width = img.width;
-                        canvas.height = img.height;
-                        ctx.drawImage(img, 0, 0);
+                        canvas.width = cropW * scale;
+                        canvas.height = cropH * scale;
+                        ctx.drawImage(img, startX, startY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
                         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                         const d = imgData.data;
                         for (let i = 0; i < d.length; i += 4) {
                             const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                            const val = gray < 155 ? 0 : 255;
+                            const val = gray < threshold ? 0 : 255;
                             d[i] = val;
                             d[i + 1] = val;
                             d[i + 2] = val;
@@ -965,6 +971,7 @@
             function extractAmountFromText(text) {
                 const normalized = (text || '')
                     .replace(/[Oo]/g, '0')
+                    .replace(/[Il|]/g, '1')
                     .replace(/\s*\.\s*/g, '.')
                     .replace(/\s*,\s*/g, ',');
 
@@ -991,29 +998,46 @@
 
             try {
                 setLoading(true, `กำลังเตรียมระบบสแกน (0/${files.length})...`);
-                worker = await Tesseract.createWorker('tha+eng');
+                worker = await Tesseract.createWorker('eng');
 
                 for (let i = 0; i < files.length; i++) {
                     setLoading(true, `กำลังสแกนสลิป ${i + 1}/${files.length}...`);
+                    let amount = null;
+
                     try {
-                        const cleanedBlob = await preprocessImage(files[i]);
-                        let { data: { text } } = await worker.recognize(cleanedBlob);
-                        let amount = extractAmountFromText(text);
+                        const cropBlob1 = await preprocessImage(files[i], 125, true);
+                        const r1 = await worker.recognize(cropBlob1);
+                        amount = extractAmountFromText(r1.data.text);
+                    } catch (e) {}
 
-                        if (amount === null) {
-                            const resOrig = await worker.recognize(files[i]);
-                            amount = extractAmountFromText(resOrig.data.text);
-                        }
+                    if (amount === null) {
+                        try {
+                            const cropBlob2 = await preprocessImage(files[i], 165, true);
+                            const r2 = await worker.recognize(cropBlob2);
+                            amount = extractAmountFromText(r2.data.text);
+                        } catch (e) {}
+                    }
 
-                        if (amount !== null && amount > 0) {
-                            totalScanned += amount;
-                            successCount++;
-                            foundAmounts.push(amount);
-                        } else {
-                            failCount++;
-                        }
-                    } catch (err) {
-                        console.error(`สแกนรูปที่ ${i + 1} ไม่สำเร็จ:`, err);
+                    if (amount === null) {
+                        try {
+                            const fullBlob = await preprocessImage(files[i], 140, false);
+                            const r3 = await worker.recognize(fullBlob);
+                            amount = extractAmountFromText(r3.data.text);
+                        } catch (e) {}
+                    }
+
+                    if (amount === null) {
+                        try {
+                            const r4 = await worker.recognize(files[i]);
+                            amount = extractAmountFromText(r4.data.text);
+                        } catch (e) {}
+                    }
+
+                    if (amount !== null && amount > 0) {
+                        totalScanned += amount;
+                        successCount++;
+                        foundAmounts.push(amount);
+                    } else {
                         failCount++;
                     }
                 }
