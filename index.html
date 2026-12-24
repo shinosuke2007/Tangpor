@@ -20,6 +20,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ตังค์พอ">
+    <!-- OneSignal Web Push -->
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script>
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {
+        await OneSignal.init({
+          appId: "fe040475-c7bc-4c02-97d1-3784950038f1",
+          serviceWorkerPath: "/Tangpor/OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: "/Tangpor/" }
+        });
+      });
+    </script>
 
     <style>
         body {
@@ -165,6 +177,9 @@
 
                     <div class="pt-4 mt-4 border-t border-slate-100 space-y-1.5">
                         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">จัดการ</p>
+                        <button type="button" onclick="enablePushNotifications()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                            <i class="fa-solid fa-bell w-5 text-center text-amber-500"></i> เปิดแจ้งเตือน
+                        </button>
                         <button type="button" onclick="openSettingsModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
                             <i class="fa-solid fa-gear w-5 text-center"></i> ตั้งค่างบประมาณ
                         </button>
@@ -190,6 +205,9 @@
                     <p id="userGreeting" class="text-emerald-100 text-xs mt-0.5">สวัสดี</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="enablePushNotifications()" class="w-9 h-9 bg-emerald-500/40 hover:bg-amber-500 rounded-xl flex items-center justify-center transition" title="เปิดแจ้งเตือน">
+                        <i class="fa-solid fa-bell"></i>
+                    </button>
                     <button type="button" onclick="openSettingsModal()" class="w-9 h-9 bg-emerald-500/40 hover:bg-emerald-500 rounded-xl flex items-center justify-center transition" title="ตั้งค่างบประมาณ">
                         <i class="fa-solid fa-gear"></i>
                     </button>
@@ -483,12 +501,6 @@
             orderBy,
             arrayUnion
         } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-        import {
-            getMessaging,
-            getToken,
-            onMessage,
-            isSupported
-        } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-messaging.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAvei2DXRT6TyZx4Z7hYgPu-j40Ov5XKzc",
@@ -500,61 +512,62 @@
             measurementId: "G-BCQDYQ27EJ"
         };
 
+        const ONESIGNAL_APP_ID = "fe040475-c7bc-4c02-97d1-3784950038f1";
+        const ONESIGNAL_REST_API_KEY = "os_v2_app_7ycai5ohxrgaff6rg6cjkaby6ekukmedgyhuoxvtoeu6xkq44scj5jqzniyj63jsifax7toyvi7ox7jrplgsodowpwikbe4aybzivra";
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         const googleProvider = new GoogleAuthProvider();
-        const FCM_VAPID_KEY = "BBafzICUSuEVp4uP1T5LOWzFWJXZ79P8k3x9nqQ-jECRZKdnEXi_JMVd1Ml_sLe1C7xD2copVj5maFKuIUX1xYw";
-        let messaging = null;
 
-        isSupported().then((supported) => {
-            if (supported) {
-                messaging = getMessaging(app);
-                onMessage(messaging, (payload) => {
-                    const title = payload.notification?.title || "ตังค์พอ";
-                    const body = payload.notification?.body || "มีรายการใหม่ในกระเป๋าเงินของคุณ";
-                    showToast(`${title}: ${body}`);
-                });
+        // ================= ONESIGNAL PUSH =================
+        window.enablePushNotifications = () => {
+            if (!window.OneSignalDeferred) {
+                return showToast('กำลังโหลดระบบแจ้งเตือน กรุณาลองอีกครั้งในอีกสักครู่', true);
             }
-        }).catch(() => {});
-
-        window.enablePushNotifications = async () => {
-            if (!currentUser) return showToast('กรุณาเข้าสู่ระบบก่อนเปิดการแจ้งเตือน', true);
-            if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-                return showToast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (หากใช้ iPhone กรุณาเพิ่มแอพลงหน้าจอโฮมก่อน)', true);
-            }
-            if (!messaging) {
-                return showToast('ไม่สามารถเปิดระบบแจ้งเตือนบนอุปกรณ์นี้ได้', true);
-            }
-
-            setLoading(true, 'กำลังขอสิทธิ์การแจ้งเตือน...');
-            try {
-                const permission = await Notification.requestPermission();
-                if (permission !== 'granted') {
-                    return showToast('คุณไม่อนุญาตการแจ้งเตือน กรุณาเปิดสิทธิ์ในการตั้งค่าเบราว์เซอร์', true);
+            window.OneSignalDeferred.push(async function(OneSignal) {
+                try {
+                    await OneSignal.Notifications.requestPermission();
+                    if (currentUser) {
+                        await OneSignal.login(currentUser.uid);
+                    }
+                    // ตรวจสอบสิทธิ์ให้ชัวร์ทั้งจาก OneSignal และ Notification API ของเบราว์เซอร์
+                    const isGranted = OneSignal.Notifications.permission === true || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+                    if (isGranted) {
+                        showToast('เปิดรับการแจ้งเตือนเรียบร้อยแล้ว!');
+                    } else {
+                        showToast('กรุณากด "อนุญาต" เพื่อรับการแจ้งเตือน (หากใช้ iPhone ให้เพิ่มแอพลงหน้าจอโฮมก่อน)', true);
+                    }
+                } catch (err) {
+                    console.error('OneSignal permission error:', err);
+                    showToast('เปิดแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่', true);
                 }
-
-                const swReg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
-                const token = await getToken(messaging, {
-                    vapidKey: FCM_VAPID_KEY,
-                    serviceWorkerRegistration: swReg
-                });
-
-                if (token) {
-                    await setDoc(doc(db, 'users', currentUser.uid), {
-                        fcmTokens: arrayUnion(token)
-                    }, { merge: true });
-                    showToast('เปิดรับการแจ้งเตือนเรียบร้อยแล้ว!');
-                } else {
-                    showToast('ไม่สามารถสร้างรหัสรับแจ้งเตือนได้', true);
-                }
-            } catch (err) {
-                console.error('FCM Error:', err);
-                showToast('เปิดแจ้งเตือนไม่สำเร็จ กรุณาตรวจสอบไฟล์ firebase-messaging-sw.js', true);
-            } finally {
-                setLoading(false);
-            }
+            });
         };
+
+        async function sendOneSignalPush(targetUids, title, message) {
+            if (!Array.isArray(targetUids) || targetUids.length === 0) return;
+            try {
+                await fetch("https://api.onesignal.com/notifications", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Key ${ONESIGNAL_REST_API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        app_id: ONESIGNAL_APP_ID,
+                        target_channel: "push",
+                        include_aliases: {
+                            external_id: targetUids
+                        },
+                        headings: { en: title, th: title },
+                        contents: { en: message, th: message }
+                    })
+                });
+            } catch (err) {
+                console.error("OneSignal Push Error:", err);
+            }
+        }
 
         // App State
         let currentUser = null;
@@ -672,6 +685,11 @@
         window.closeConfirmModal = () => document.getElementById('confirmModal').classList.add('hidden');
         window.executeLogout = async () => {
             closeConfirmModal();
+            if (window.OneSignalDeferred) {
+                window.OneSignalDeferred.push(async function(OneSignal) {
+                    try { await OneSignal.logout(); } catch (e) {}
+                });
+            }
             await signOut(auth);
             showToast('ออกจากระบบแล้ว');
         };
@@ -697,6 +715,13 @@
                 document.getElementById('mainApp').classList.remove('hidden');
                 setLoading(false);
                 switchWallet('personal');
+
+                // ผูกบัญชี OneSignal กับ UID ของผู้ใช้
+                if (window.OneSignalDeferred) {
+                    window.OneSignalDeferred.push(async function(OneSignal) {
+                        try { await OneSignal.login(user.uid); } catch (e) {}
+                    });
+                }
 
                 try {
                     await ensureUserDocument(user, user.displayName);
@@ -871,35 +896,33 @@
 
         window.copySharedCode = () => {
             if (!currentSharedWalletId) return;
+            const fallbackCopy = (text) => {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-9999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('คัดลอกรหัสห้องแล้ว');
+                } catch (err) {
+                    showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกเอง', true);
+                }
+                document.body.removeChild(textArea);
+            };
+
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(currentSharedWalletId)
                     .then(() => showToast('คัดลอกรหัสห้องแล้ว'))
-                    .catch(() => showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกเอง', true));
+                    .catch(() => fallbackCopy(currentSharedWalletId));
             } else {
-                showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกเอง', true);
+                fallbackCopy(currentSharedWalletId);
             }
         };
 
         // ================= ADD & DELETE EXPENSE =================
-        async function sendTelegramAlert(message) {
-            const token = (walletData.tgToken || '').trim();
-            const chatId = (walletData.tgChatId || '').trim();
-            if (!token || !chatId) return;
-            try {
-                await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chat_id: chatId,
-                        text: message,
-                        parse_mode: 'HTML'
-                    })
-                });
-            } catch (err) {
-                console.error('Telegram alert error:', err);
-            }
-        }
-
         document.getElementById('expenseForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('expAmount').value);
@@ -942,6 +965,24 @@
                         deductLabel = 'กระเป๋าคู่เท่านั้น';
                     }
 
+                    // เก็บข้อมูลการเชื่อมโยงเพื่อตามลบคืนยอดได้ตอนกดลบ
+                    const linkedPersonalExpenses = [];
+
+                    if (deductMe) {
+                        const myExpRef = await addDoc(collection(db, 'personal_wallets', currentUser.uid, 'expenses'), {
+                            amount: splitAmount, category, note: `${note || category} ${suffix}`, date: today, createdAt: nowIso, createdBy: 'ระบบอัตโนมัติ'
+                        });
+                        linkedPersonalExpenses.push({ uid: currentUser.uid, expenseId: myExpRef.id });
+                    }
+                    if (deductPartner && partnerIds.length > 0) {
+                        for (const pUid of partnerIds) {
+                            const pExpRef = await addDoc(collection(db, 'personal_wallets', pUid, 'expenses'), {
+                                amount: splitAmount, category, note: `${note || category} ${suffix}`, date: today, createdAt: nowIso, createdBy: myName
+                            });
+                            linkedPersonalExpenses.push({ uid: pUid, expenseId: pExpRef.id });
+                        }
+                    }
+
                     await addDoc(collection(db, colName, docId, 'expenses'), {
                         amount,
                         category,
@@ -950,21 +991,9 @@
                         createdAt: nowIso,
                         createdBy: myName,
                         deductType,
-                        deductLabel
+                        deductLabel,
+                        linkedPersonalExpenses
                     });
-
-                    if (deductMe) {
-                        await addDoc(collection(db, 'personal_wallets', currentUser.uid, 'expenses'), {
-                            amount: splitAmount, category, note: `${note || category} ${suffix}`, date: today, createdAt: nowIso, createdBy: 'ระบบอัตโนมัติ'
-                        });
-                    }
-                    if (deductPartner && partnerIds.length > 0) {
-                        for (const pUid of partnerIds) {
-                            await addDoc(collection(db, 'personal_wallets', pUid, 'expenses'), {
-                                amount: splitAmount, category, note: `${note || category} ${suffix}`, date: today, createdAt: nowIso, createdBy: myName
-                            });
-                        }
-                    }
 
                     if (deductPartner && partnerIds.length === 0) {
                         showToast('บันทึกแล้ว (ยังไม่มีแฟน/เพื่อนในห้อง จึงไม่หัก/ไม่หารอีกฝ่าย)');
@@ -974,13 +1003,12 @@
                         showToast('บันทึกรายจ่ายในกระเป๋าคู่แล้ว');
                     }
 
-                    // ส่งแจ้งเตือนเข้า Telegram (ถ้าตั้งค่าไว้)
-                    await sendTelegramAlert(
-                        `💸 <b>ตังค์พอ - กระเป๋าคู่</b>\n` +
-                        `ผู้บันทึก: ${myName}\n` +
-                        `รายการ: ${note || category} (${category})\n` +
-                        `จำนวน: <b>฿${amount.toLocaleString('th-TH')}</b>\n` +
-                        `การหักเงิน: ${deductLabel}`
+                    // ส่งแจ้งเตือนผ่าน OneSignal ทันทีไปยังสมาชิกทุกคนในห้อง
+                    const targetUids = Array.isArray(walletData.members) && walletData.members.length > 0 ? walletData.members : [currentUser.uid];
+                    sendOneSignalPush(
+                        targetUids,
+                        `ตังค์พอ - รายการใหม่ในกระเป๋าคู่`,
+                        `${myName} บันทึก "${note || category}" ฿${amount.toLocaleString('th-TH')} (${deductLabel})`
                     );
                 } else {
                     await addDoc(collection(db, colName, docId, 'expenses'), {
@@ -993,11 +1021,11 @@
                     });
                     showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
 
-                    // ส่งแจ้งเตือนเข้า Telegram (ถ้าตั้งค่าไว้)
-                    await sendTelegramAlert(
-                        `💸 <b>ตังค์พอ - กระเป๋าส่วนตัว</b>\n` +
-                        `รายการ: ${note || category} (${category})\n` +
-                        `จำนวน: <b>฿${amount.toLocaleString('th-TH')}</b>`
+                    // ส่งแจ้งเตือนผ่าน OneSignal ทันทีให้ตัวเอง
+                    sendOneSignalPush(
+                        [currentUser.uid],
+                        `ตังค์พอ - บันทึกรายจ่ายแล้ว`,
+                        `บันทึก "${note || category}" ฿${amount.toLocaleString('th-TH')}`
                     );
                 }
                 document.getElementById('expenseForm').reset();
@@ -1012,8 +1040,23 @@
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
             try {
+                // ถ้าลบรายการในกระเป๋าคู่ ให้ตามลบรายการที่หักจากบัญชีส่วนตัวออกด้วย
+                if (currentWalletType === 'shared') {
+                    const targetExp = expenses.find(e => e.id === expId);
+                    if (targetExp && Array.isArray(targetExp.linkedPersonalExpenses)) {
+                        for (const link of targetExp.linkedPersonalExpenses) {
+                            if (link.uid && link.expenseId) {
+                                try {
+                                    await deleteDoc(doc(db, 'personal_wallets', link.uid, 'expenses', link.expenseId));
+                                } catch (e) {
+                                    console.error('Failed to delete linked personal expense:', e);
+                                }
+                            }
+                        }
+                    }
+                }
                 await deleteDoc(doc(db, colName, docId, 'expenses', expId));
-                showToast('ลบรายการแล้ว');
+                showToast('ลบรายการและคืนยอดเรียบร้อยแล้ว');
             } catch (err) {
                 showToast('ลบรายการไม่สำเร็จ', true);
             }
@@ -1161,8 +1204,6 @@
             document.getElementById('settingTotalBudget').value = walletData.totalBudget || '';
             document.getElementById('settingStartDate').value = walletData.startDate || getTodayStr();
             document.getElementById('settingEndDate').value = walletData.endDate || getTodayStr();
-            document.getElementById('settingTgToken').value = walletData.tgToken || '';
-            document.getElementById('settingTgChatId').value = walletData.tgChatId || '';
             document.getElementById('settingsModal').classList.remove('hidden');
         };
         window.closeSettingsModal = () => document.getElementById('settingsModal').classList.add('hidden');
@@ -1172,8 +1213,6 @@
             const totalBudget = parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
             const endDate = document.getElementById('settingEndDate').value;
-            const tgToken = document.getElementById('settingTgToken').value.trim();
-            const tgChatId = document.getElementById('settingTgChatId').value.trim();
 
             if (new Date(endDate) < new Date(startDate)) {
                 return showToast('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม', true);
@@ -1182,7 +1221,7 @@
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
             try {
-                await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate, tgToken, tgChatId }, { merge: true });
+                await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate }, { merge: true });
                 closeSettingsModal();
                 showToast('บันทึกการตั้งค่างบประมาณแล้ว');
             } catch (err) {
