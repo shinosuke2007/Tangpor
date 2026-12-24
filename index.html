@@ -168,9 +168,6 @@
                         <button type="button" onclick="openSettingsModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
                             <i class="fa-solid fa-gear w-5 text-center"></i> ตั้งค่างบประมาณ
                         </button>
-                        <button type="button" onclick="enablePushNotifications()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
-                            <i class="fa-solid fa-bell w-5 text-center"></i> เปิดแจ้งเตือน
-                        </button>
                         <button type="button" onclick="exportCSV()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
                             <i class="fa-solid fa-file-csv w-5 text-center"></i> ส่งออก CSV
                         </button>
@@ -193,9 +190,6 @@
                     <p id="userGreeting" class="text-emerald-100 text-xs mt-0.5">สวัสดี</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="enablePushNotifications()" class="w-9 h-9 bg-emerald-500/40 hover:bg-emerald-500 rounded-xl flex items-center justify-center transition" title="เปิดรับการแจ้งเตือน">
-                        <i class="fa-solid fa-bell"></i>
-                    </button>
                     <button type="button" onclick="openSettingsModal()" class="w-9 h-9 bg-emerald-500/40 hover:bg-emerald-500 rounded-xl flex items-center justify-center transition" title="ตั้งค่างบประมาณ">
                         <i class="fa-solid fa-gear"></i>
                     </button>
@@ -887,6 +881,25 @@
         };
 
         // ================= ADD & DELETE EXPENSE =================
+        async function sendTelegramAlert(message) {
+            const token = (walletData.tgToken || '').trim();
+            const chatId = (walletData.tgChatId || '').trim();
+            if (!token || !chatId) return;
+            try {
+                await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        text: message,
+                        parse_mode: 'HTML'
+                    })
+                });
+            } catch (err) {
+                console.error('Telegram alert error:', err);
+            }
+        }
+
         document.getElementById('expenseForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('expAmount').value);
@@ -960,6 +973,15 @@
                     } else {
                         showToast('บันทึกรายจ่ายในกระเป๋าคู่แล้ว');
                     }
+
+                    // ส่งแจ้งเตือนเข้า Telegram (ถ้าตั้งค่าไว้)
+                    await sendTelegramAlert(
+                        `💸 <b>ตังค์พอ - กระเป๋าคู่</b>\n` +
+                        `ผู้บันทึก: ${myName}\n` +
+                        `รายการ: ${note || category} (${category})\n` +
+                        `จำนวน: <b>฿${amount.toLocaleString('th-TH')}</b>\n` +
+                        `การหักเงิน: ${deductLabel}`
+                    );
                 } else {
                     await addDoc(collection(db, colName, docId, 'expenses'), {
                         amount,
@@ -970,6 +992,13 @@
                         createdBy: currentUser.displayName || 'ฉัน'
                     });
                     showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
+
+                    // ส่งแจ้งเตือนเข้า Telegram (ถ้าตั้งค่าไว้)
+                    await sendTelegramAlert(
+                        `💸 <b>ตังค์พอ - กระเป๋าส่วนตัว</b>\n` +
+                        `รายการ: ${note || category} (${category})\n` +
+                        `จำนวน: <b>฿${amount.toLocaleString('th-TH')}</b>`
+                    );
                 }
                 document.getElementById('expenseForm').reset();
             } catch (err) {
@@ -1132,6 +1161,8 @@
             document.getElementById('settingTotalBudget').value = walletData.totalBudget || '';
             document.getElementById('settingStartDate').value = walletData.startDate || getTodayStr();
             document.getElementById('settingEndDate').value = walletData.endDate || getTodayStr();
+            document.getElementById('settingTgToken').value = walletData.tgToken || '';
+            document.getElementById('settingTgChatId').value = walletData.tgChatId || '';
             document.getElementById('settingsModal').classList.remove('hidden');
         };
         window.closeSettingsModal = () => document.getElementById('settingsModal').classList.add('hidden');
@@ -1141,6 +1172,8 @@
             const totalBudget = parseFloat(document.getElementById('settingTotalBudget').value);
             const startDate = document.getElementById('settingStartDate').value;
             const endDate = document.getElementById('settingEndDate').value;
+            const tgToken = document.getElementById('settingTgToken').value.trim();
+            const tgChatId = document.getElementById('settingTgChatId').value.trim();
 
             if (new Date(endDate) < new Date(startDate)) {
                 return showToast('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม', true);
@@ -1149,7 +1182,7 @@
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
             try {
-                await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate }, { merge: true });
+                await setDoc(doc(db, colName, docId), { totalBudget, startDate, endDate, tgToken, tgChatId }, { merge: true });
                 closeSettingsModal();
                 showToast('บันทึกการตั้งค่างบประมาณแล้ว');
             } catch (err) {
