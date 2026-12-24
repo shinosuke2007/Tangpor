@@ -1,0 +1,20 @@
+{
+  "name": "ตังค์พอ (TangPor)",
+  "short_name": "ตังค์พอ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "icon.JPEG?v=2",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "icon.JPEG?v=2",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
