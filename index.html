@@ -512,8 +512,8 @@
             measurementId: "G-BCQDYQ27EJ"
         };
 
-        const ONESIGNAL_APP_ID = "fe040475-c7bc-4c02-97d1-3784950038f1";
-        const ONESIGNAL_REST_API_KEY = "os_v2_app_7ycai5ohxrgaff6rg6cjkaby6ekukmedgyhuoxvtoeu6xkq44scj5jqzniyj63jsifax7toyvi7ox7jrplgsodowpwikbe4aybzivra";
+        // ยิงแจ้งเตือนผ่าน Cloudflare Worker (ปลดล็อก CORS & ซ่อน REST API Key ปลอดภัย 100%)
+        const PUSH_WORKER_URL = "https://tangpor-push.pononza4027.workers.dev";
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -531,7 +531,6 @@
                     if (currentUser) {
                         await OneSignal.login(currentUser.uid);
                     }
-                    // ตรวจสอบสิทธิ์ให้ชัวร์ทั้งจาก OneSignal และ Notification API ของเบราว์เซอร์
                     const isGranted = OneSignal.Notifications.permission === true || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
                     if (isGranted) {
                         showToast('เปิดรับการแจ้งเตือนเรียบร้อยแล้ว!');
@@ -548,20 +547,15 @@
         async function sendOneSignalPush(targetUids, title, message) {
             if (!Array.isArray(targetUids) || targetUids.length === 0) return;
             try {
-                await fetch("https://api.onesignal.com/notifications", {
+                await fetch(PUSH_WORKER_URL, {
                     method: "POST",
                     headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": `Key ${ONESIGNAL_REST_API_KEY}`
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        app_id: ONESIGNAL_APP_ID,
-                        target_channel: "push",
-                        include_aliases: {
-                            external_id: targetUids
-                        },
-                        headings: { en: title, th: title },
-                        contents: { en: message, th: message }
+                        targetUids,
+                        title,
+                        message
                     })
                 });
             } catch (err) {
@@ -716,7 +710,6 @@
                 setLoading(false);
                 switchWallet('personal');
 
-                // ผูกบัญชี OneSignal กับ UID ของผู้ใช้
                 if (window.OneSignalDeferred) {
                     window.OneSignalDeferred.push(async function(OneSignal) {
                         try { await OneSignal.login(user.uid); } catch (e) {}
@@ -965,7 +958,6 @@
                         deductLabel = 'กระเป๋าคู่เท่านั้น';
                     }
 
-                    // เก็บข้อมูลการเชื่อมโยงเพื่อตามลบคืนยอดได้ตอนกดลบ
                     const linkedPersonalExpenses = [];
 
                     if (deductMe) {
@@ -1003,7 +995,6 @@
                         showToast('บันทึกรายจ่ายในกระเป๋าคู่แล้ว');
                     }
 
-                    // ส่งแจ้งเตือนผ่าน OneSignal ทันทีไปยังสมาชิกทุกคนในห้อง
                     const targetUids = Array.isArray(walletData.members) && walletData.members.length > 0 ? walletData.members : [currentUser.uid];
                     sendOneSignalPush(
                         targetUids,
@@ -1021,7 +1012,6 @@
                     });
                     showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
 
-                    // ส่งแจ้งเตือนผ่าน OneSignal ทันทีให้ตัวเอง
                     sendOneSignalPush(
                         [currentUser.uid],
                         `ตังค์พอ - บันทึกรายจ่ายแล้ว`,
@@ -1040,7 +1030,6 @@
             const colName = currentWalletType === 'personal' ? 'personal_wallets' : 'shared_wallets';
             const docId = currentWalletType === 'personal' ? currentUser.uid : currentSharedWalletId;
             try {
-                // ถ้าลบรายการในกระเป๋าคู่ ให้ตามลบรายการที่หักจากบัญชีส่วนตัวออกด้วย
                 if (currentWalletType === 'shared') {
                     const targetExp = expenses.find(e => e.id === expId);
                     if (targetExp && Array.isArray(targetExp.linkedPersonalExpenses)) {
