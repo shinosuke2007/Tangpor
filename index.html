@@ -13,6 +13,7 @@
     <!-- Tesseract.js สำหรับสแกนสลิป (OCR) -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <!-- PWA & Icons -->
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/jpeg" href="icon.JPEG?v=2">
     <link rel="apple-touch-icon" href="icon.JPEG?v=2">
     <meta name="theme-color" content="#059669">
@@ -167,6 +168,9 @@
                         <button type="button" onclick="openSettingsModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
                             <i class="fa-solid fa-gear w-5 text-center"></i> ตั้งค่างบประมาณ
                         </button>
+                        <button type="button" onclick="enablePushNotifications()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                            <i class="fa-solid fa-bell w-5 text-center"></i> เปิดแจ้งเตือน
+                        </button>
                         <button type="button" onclick="exportCSV()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
                             <i class="fa-solid fa-file-csv w-5 text-center"></i> ส่งออก CSV
                         </button>
@@ -189,6 +193,9 @@
                     <p id="userGreeting" class="text-emerald-100 text-xs mt-0.5">สวัสดี</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="enablePushNotifications()" class="w-9 h-9 bg-emerald-500/40 hover:bg-emerald-500 rounded-xl flex items-center justify-center transition" title="เปิดรับการแจ้งเตือน">
+                        <i class="fa-solid fa-bell"></i>
+                    </button>
                     <button type="button" onclick="openSettingsModal()" class="w-9 h-9 bg-emerald-500/40 hover:bg-emerald-500 rounded-xl flex items-center justify-center transition" title="ตั้งค่างบประมาณ">
                         <i class="fa-solid fa-gear"></i>
                     </button>
@@ -482,6 +489,12 @@
             orderBy,
             arrayUnion
         } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import {
+            getMessaging,
+            getToken,
+            onMessage,
+            isSupported
+        } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-messaging.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAvei2DXRT6TyZx4Z7hYgPu-j40Ov5XKzc",
@@ -497,6 +510,57 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
         const googleProvider = new GoogleAuthProvider();
+        const FCM_VAPID_KEY = "BBafzICUSuEVp4uP1T5LOWzFWJXZ79P8k3x9nqQ-jECRZKdnEXi_JMVd1Ml_sLe1C7xD2copVj5maFKuIUX1xYw";
+        let messaging = null;
+
+        isSupported().then((supported) => {
+            if (supported) {
+                messaging = getMessaging(app);
+                onMessage(messaging, (payload) => {
+                    const title = payload.notification?.title || "ตังค์พอ";
+                    const body = payload.notification?.body || "มีรายการใหม่ในกระเป๋าเงินของคุณ";
+                    showToast(`${title}: ${body}`);
+                });
+            }
+        }).catch(() => {});
+
+        window.enablePushNotifications = async () => {
+            if (!currentUser) return showToast('กรุณาเข้าสู่ระบบก่อนเปิดการแจ้งเตือน', true);
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                return showToast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (หากใช้ iPhone กรุณาเพิ่มแอพลงหน้าจอโฮมก่อน)', true);
+            }
+            if (!messaging) {
+                return showToast('ไม่สามารถเปิดระบบแจ้งเตือนบนอุปกรณ์นี้ได้', true);
+            }
+
+            setLoading(true, 'กำลังขอสิทธิ์การแจ้งเตือน...');
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') {
+                    return showToast('คุณไม่อนุญาตการแจ้งเตือน กรุณาเปิดสิทธิ์ในการตั้งค่าเบราว์เซอร์', true);
+                }
+
+                const swReg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+                const token = await getToken(messaging, {
+                    vapidKey: FCM_VAPID_KEY,
+                    serviceWorkerRegistration: swReg
+                });
+
+                if (token) {
+                    await setDoc(doc(db, 'users', currentUser.uid), {
+                        fcmTokens: arrayUnion(token)
+                    }, { merge: true });
+                    showToast('เปิดรับการแจ้งเตือนเรียบร้อยแล้ว!');
+                } else {
+                    showToast('ไม่สามารถสร้างรหัสรับแจ้งเตือนได้', true);
+                }
+            } catch (err) {
+                console.error('FCM Error:', err);
+                showToast('เปิดแจ้งเตือนไม่สำเร็จ กรุณาตรวจสอบไฟล์ firebase-messaging-sw.js', true);
+            } finally {
+                setLoading(false);
+            }
+        };
 
         // App State
         let currentUser = null;
